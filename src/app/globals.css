@@ -1,0 +1,331 @@
+@import "tailwindcss";
+
+@theme {
+  --color-aw-black: #000000;
+  --color-aw-green: #a4ff00;
+  --color-aw-red: #ff3b30;
+  --color-aw-blue: #00e0ff;
+  --color-aw-yellow: #ffdb00;
+  --color-aw-gray: #2c2c2e;
+  --color-aw-dark: #1c1c1e;
+  --color-aw-surface: #3a3a3c;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+body {
+  background-color: #000;
+  color: white;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP", sans-serif;
+  overscroll-behavior-y: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#app-root {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-width: 100vw;
+}
+
+/* ===== Scrollable Container ===== */
+.scroll-area {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
+}
+
+/* ===== Card Styles ===== */
+.card {
+  background: #1c1c1e;
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+
+.card-surface {
+  background: #2c2c2e;
+  border-radius: 12px;
+}
+
+/* ===== Exercise List Item ===== */
+.exercise-item {
+  user-select: none;
+  background: #2c2c2e;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid rgba(255,255,255,0.04);
+  transition: transform 0.15s, background 0.15s;
+}
+.exercise-item:active {
+  transform: scale(0.98);
+  background: #333;
+}
+
+/* ===== Drag Handle ===== */
+.drag-handle {
+  cursor: grab;
+  touch-action: none;
+  padding: 4px;
+  color: #555;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+/* ===== Form Elements ===== */
+input, select, textarea {
+  background: #3a3a3c !important;
+  color: white !important;
+  border: 1px solid rgba(255,255,255,0.1) !important;
+  border-radius: 10px;
+  font-size: 16px;
+  padding: 10px 12px;
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%23888' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  padding-right: 36px;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: #a4ff00 !important;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(164, 255, 0, 0.15);
+}
+
+/* ===== Buttons ===== */
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  font-weight: 700;
+  transition: transform 0.12s ease, opacity 0.12s ease, box-shadow 0.2s ease;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.btn:active {
+  transform: scale(0.96);
+  opacity: 0.85;
+}
+
+.btn-primary {
+  background: #a4ff00;
+  color: #000;
+  border-radius: 14px;
+  font-size: 18px;
+  padding: 16px 24px;
+  box-shadow: 0 0 20px rgba(164, 255, 0, 0.25);
+}
+.btn-primary:active {
+  box-shadow: 0 0 10px rgba(164, 255, 0, 0.15);
+}
+
+.btn-action {
+  background: #00e0ff;
+  color: #000;
+  border-radius: 14px;
+  font-size: 20px;
+  padding: 18px 24px;
+  box-shadow: 0 0 24px rgba(0, 224, 255, 0.3);
+}
+
+.btn-secondary {
+  background: #3a3a3c;
+  color: white;
+  border-radius: 14px;
+  font-size: 16px;
+  padding: 14px 20px;
+}
+
+.btn-danger {
+  background: transparent;
+  color: #ff453a;
+  border: 1px solid rgba(255, 69, 58, 0.3);
+  border-radius: 8px;
+  font-size: 12px;
+  padding: 6px 12px;
+}
+
+.btn-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #2c2c2e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+  flex-shrink: 0;
+}
+.btn-icon:active {
+  transform: scale(0.92);
+}
+
+/* ===== Day Selector ===== */
+.day-btn {
+  width: 100%;
+  height: 44px;
+  border-radius: 10px;
+  font-weight: 700;
+  color: #666;
+  background: #1c1c1e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.day-btn.active {
+  background: #a4ff00;
+  color: black;
+  transform: scale(1.08);
+  box-shadow: 0 2px 12px rgba(164, 255, 0, 0.3);
+}
+.day-btn.today:not(.active) {
+  border-color: rgba(164, 255, 0, 0.4);
+  color: #a4ff00;
+}
+
+/* ===== Streak Badge ===== */
+.streak-badge {
+  background: linear-gradient(135deg, #ff9500, #ff3b30);
+  color: white;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-weight: 900;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+/* ===== Cloud Status ===== */
+.cloud-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #444;
+  transition: background 0.3s;
+  flex-shrink: 0;
+}
+.cloud-dot.online {
+  background: #a4ff00;
+  box-shadow: 0 0 6px rgba(164, 255, 0, 0.6);
+}
+
+/* ===== Timer SVG ===== */
+.timer-svg {
+  transform: rotate(-90deg);
+}
+.timer-circle-bg {
+  fill: none;
+  stroke: #222;
+  stroke-width: 8;
+}
+.timer-circle-fg {
+  fill: none;
+  stroke: #a4ff00;
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-dasharray: 880;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 1s linear;
+}
+
+/* ===== Rest Mode ===== */
+.rest-mode-bg {
+  background: radial-gradient(circle at 50% 40%, rgba(26, 46, 26, 0.3) 0%, transparent 70%);
+}
+
+/* ===== Tab Button ===== */
+.tab-btn {
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.tab-btn.active {
+  background: #a4ff00;
+  color: #000;
+}
+.tab-btn:not(.active) {
+  background: #3a3a3c;
+  color: #aaa;
+}
+
+/* ===== Animations ===== */
+@keyframes bounceIn {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.05); }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 15px rgba(164, 255, 0, 0.2); }
+  50% { box-shadow: 0 0 30px rgba(164, 255, 0, 0.5); }
+}
+@keyframes slideUp {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes countPulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+.anim-bounce-in { animation: bounceIn 0.5s ease-out; }
+.anim-pulse-glow { animation: pulseGlow 2s ease-in-out infinite; }
+.anim-slide-up { animation: slideUp 0.3s ease-out forwards; }
+.anim-fade-in { animation: fadeIn 0.25s ease-out; }
+.anim-count-pulse { animation: countPulse 0.6s ease-out; }
+
+/* ===== Safe Area ===== */
+@supports (padding: env(safe-area-inset-top)) {
+  .safe-top { padding-top: env(safe-area-inset-top); }
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+}
+
+/* ===== Utility ===== */
+.text-glow-green {
+  text-shadow: 0 0 20px rgba(164, 255, 0, 0.4);
+}

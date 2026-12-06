@@ -1,0 +1,17 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NEXT_PUBLIC_FIREBASE_API_KEY = "AIzaSyCuNLGIDwcHg2vqokicD_NtDWB-_GB7ZT4"
+  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN = "workout-master-app.firebaseapp.com"
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID = "workout-master-app"
+  NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET = "workout-master-app.firebasestorage.app"
+  NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID = "384882929069"
+  NEXT_PUBLIC_FIREBASE_APP_ID = "1:384882929069:web:99bb05f505136797bbc524"
+  # Disable smart secret detection for Firebase SDK type definitions
+  # The AIza*** pattern in node_modules/@firebase/ is NOT an actual secret leak
+  SECRETS_SCAN_SMART_DETECTION_ENABLED = "false"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

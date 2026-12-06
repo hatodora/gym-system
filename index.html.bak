@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Workout Master: v24 (Cloud Sync)</title>
+    <link rel="icon" href="data:;base64,iVBORw0KGgo=">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    
+    <script type="module">
+        // ↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓
+        // 【重要】Firebase Configをご自身のものに書き換えてください
+        const firebaseConfig = {
+            apiKey: "AIzaSyCuNLGIDwcHg2vqokicD_NtDWB-_GB7ZT4",
+  authDomain: "workout-master-app.firebaseapp.com",
+  projectId: "workout-master-app",
+  storageBucket: "workout-master-app.firebasestorage.app",
+  messagingSenderId: "384882929069",
+  appId: "1:384882929069:web:99bb05f505136797bbc524"
+        };
+        // ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑
+
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, query, where, orderBy, limit, getDocs, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        try {
+            const app = initializeApp(firebaseConfig);
+            const auth = getAuth(app);
+            const db = getFirestore(app);
+            const provider = new GoogleAuthProvider();
+
+            // Make global
+            window.fbApp = { auth, db, provider, signInWithPopup, signOut, collection, addDoc, query, where, orderBy, limit, getDocs, doc, setDoc, getDoc };
+
+            onAuthStateChanged(auth, (user) => {
+                const loginBtn = document.getElementById('login-btn');
+                const logoutBtn = document.getElementById('logout-btn');
+                const indicator = document.getElementById('cloud-indicator');
+                const userName = document.getElementById('user-name');
+
+                if (user) {
+                    console.log("Logged in:", user.uid);
+                    indicator.classList.add('online');
+                    indicator.title = "Connected";
+                    loginBtn.classList.add('hidden');
+                    logoutBtn.classList.remove('hidden');
+                    userName.innerText = user.displayName || "User";
+                    window.initAppData(); // Load data
+                } else {
+                    console.log("No user");
+                    indicator.classList.remove('online');
+                    indicator.title = "Offline";
+                    loginBtn.classList.remove('hidden');
+                    logoutBtn.classList.add('hidden');
+                    userName.innerText = "Guest";
+                    // Load defaults if not logged in
+                    window.renderPresetList('upper');
+                }
+            });
+        } catch (e) {
+            console.error("Firebase Init Error:", e);
+            alert("Firebase設定エラー: Configを確認してください。\n" + e.message);
+        }
+    </script>
+
+    <style>
+        :root { --aw-black: #000000; --aw-green: #a4ff00; --aw-red: #ff3b30; --aw-blue: #00e0ff; --aw-yellow: #ffdb00; --aw-gray: #2c2c2e; }
+        body { background-color: var(--aw-black); color: white; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; overscroll-behavior-y: none; background: #000; }
+        #app { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        .scroll-container { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+        .glass-panel { background: #1c1c1e; border-radius: 16px; border: 1px solid #333; }
+        .list-item { user-select: none; background: #2c2c2e; border-radius: 12px; }
+        .drag-handle { cursor: grab; touch-action: none; }
+        input, select, textarea { background: #3a3a3c !important; color: white !important; border: 1px solid #444 !important; border-radius: 8px; }
+        input:focus, select:focus { border-color: var(--aw-green) !important; outline: none; }
+        .btn-3d { transition: transform 0.1s; border: none; } .btn-3d:active { transform: scale(0.96); opacity: 0.8; }
+        .btn-green { background-color: var(--aw-green); color: black; }
+        .btn-blue { background-color: var(--aw-blue); color: black; }
+        .btn-red { background-color: var(--aw-red); color: white; }
+        .btn-gray { background-color: #3a3a3c; color: white; }
+        .ring-container { position: relative; width: 40px; height: 40px; border-radius: 50%; background: #333; display: flex; align-items: center; justify-content: center; }
+        .ring-fill { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--ring-color) var(--ring-percent), #1a1a1a 0); mask: radial-gradient(transparent 55%, black 56%); -webkit-mask: radial-gradient(transparent 55%, black 56%); transition: background 1s; }
+        .timer-svg { transform: rotate(-90deg); }
+        .timer-circle-bg { fill: none; stroke: #333; stroke-width: 8; }
+        .timer-circle-fg { fill: none; stroke: var(--aw-green); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 880; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear; }
+        .day-btn { width: 100%; height: 40px; border-radius: 8px; font-weight: bold; color: #888; background: #1c1c1e; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; transition: all 0.2s; }
+        .day-btn.active { background: var(--aw-green); color: black; transform: scale(1.05); }
+        .day-btn.today { border: 1px solid var(--aw-green); }
+        .streak-badge { background: linear-gradient(135deg, #ff9500, #ff3b30); color: white; padding: 4px 12px; border-radius: 20px; font-weight: 900; display: flex; align-items: center; gap: 4px; }
+        .cloud-status { width: 10px; height: 10px; border-radius: 50%; background: #333; transition: background 0.3s; }
+        .cloud-status.online { background: var(--aw-green); box-shadow: 0 0 5px var(--aw-green); }
+        .rest-mode { background: radial-gradient(circle at center, #1a2e1a 0%, #000 100%); }
+    </style>
+</head>
+<body>
+
+    <div id="app">
+        <div id="setup-screen" class="flex-1 flex flex-col overflow-hidden relative">
+            <div class="p-4 pt-8 shrink-0 z-10 flex justify-between items-center bg-black/80 backdrop-blur-md sticky top-0 border-b border-gray-800">
+                <div>
+                    <h1 class="text-2xl font-bold text-white tracking-tight">WORKOUT <span class="text-[var(--aw-green)]">MASTER</span></h1>
+                    <div class="flex items-center gap-2 mt-1">
+                        <div id="cloud-indicator" class="cloud-status" title="Offline"></div>
+                        <p class="text-xs text-gray-400 font-bold" id="user-name">Guest</p>
+                        <div id="streak-badge" class="streak-badge hidden text-xs">🔥 <span id="streak-count">0</span> Days</div>
+                    </div>
+                </div>
+                <div class="flex gap-2 items-center">
+                    <button id="login-btn" onclick="loginGoogle()" class="bg-white text-black text-xs font-bold px-3 py-2 rounded-lg hover:bg-gray-200">ログイン</button>
+                    <button id="logout-btn" onclick="logoutGoogle()" class="hidden bg-gray-800 text-xs font-bold px-3 py-2 rounded-lg border border-gray-600">ログアウト</button>
+                    <button onclick="openMasterSettings()" class="w-10 h-10 rounded-full bg-[#3a3a3c] flex items-center justify-center text-xl hover:bg-white hover:text-black transition">⚙️</button>
+                    <button onclick="openHistoryModal()" class="w-10 h-10 rounded-full bg-[#3a3a3c] flex items-center justify-center text-lg ring-2 ring-[var(--aw-red)] ring-opacity-50">📊</button>
+                </div>
+            </div>
+
+            <div class="flex-1 flex flex-col p-4 overflow-hidden">
+                <div class="grid grid-cols-7 gap-2 mb-4 shrink-0">
+                    <button id="day-0" onclick="selectDay(0)" class="day-btn">日</button>
+                    <button id="day-1" onclick="selectDay(1)" class="day-btn">月</button>
+                    <button id="day-2" onclick="selectDay(2)" class="day-btn">火</button>
+                    <button id="day-3" onclick="selectDay(3)" class="day-btn">水</button>
+                    <button id="day-4" onclick="selectDay(4)" class="day-btn">木</button>
+                    <button id="day-5" onclick="selectDay(5)" class="day-btn">金</button>
+                    <button id="day-6" onclick="selectDay(6)" class="day-btn">土</button>
+                </div>
+
+                <div class="mb-4 shrink-0 bg-[#2c2c2e] p-4 rounded-xl border-l-4 border-[var(--aw-green)] transition-colors duration-300" id="menu-info-panel">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <span class="text-xs text-gray-400 uppercase font-bold tracking-wider" id="selected-day-label">TODAY</span>
+                            <h2 class="text-xl font-bold text-white mt-1" id="menu-title">Upper Body A</h2>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-xs text-gray-400">ターゲット</div>
+                            <div class="text-sm font-bold text-[var(--aw-green)]" id="menu-target">上半身強化</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-3 mb-6 shrink-0 items-stretch">
+                    <div class="flex-1 bg-[#1c1c1e] rounded-xl p-3 flex flex-col justify-center">
+                         <label class="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1">セット数</label>
+                         <select id="set-count-select" class="w-full text-xl font-bold bg-transparent border-none">
+                             <option value="1">1 セット</option>
+                             <option value="2">2 セット</option>
+                             <option value="3">3 セット</option>
+                             <option value="4">4 セット</option>
+                             <option value="5">5 セット</option>
+                         </select>
+                    </div>
+                    <button onclick="startWorkout()" class="flex-[2] btn-3d btn-green rounded-xl font-bold text-xl flex items-center justify-center shadow-[0_0_15px_rgba(164,255,0,0.3)]">スタート</button>
+                </div>
+
+                <div class="flex-1 flex flex-col min-h-0 bg-[#1c1c1e] rounded-2xl border border-gray-800 relative">
+                    <div class="p-3 border-b border-gray-800 flex justify-between items-center">
+                        <span class="text-xs font-bold text-gray-400">本日のメニュー</span>
+                        <span class="text-xs text-gray-600" id="total-est-time"></span>
+                    </div>
+                    <div id="workout-list-container" class="scroll-container p-2">
+                        <ul id="workout-list" class="space-y-2"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="workout-screen" class="hidden flex-1 flex flex-col p-6 relative overflow-hidden bg-black">
+            <div class="flex justify-between items-start mb-4 mt-2">
+                <div class="text-xs font-bold text-gray-500 uppercase tracking-widest border border-gray-700 px-3 py-1 rounded-full">
+                    セット <span id="current-set-display" class="text-white">1</span> / <span id="total-set-display">3</span>
+                </div>
+            </div>
+
+            <div class="flex-1 flex flex-col items-center justify-center">
+                <div class="flex items-center gap-3 mb-2">
+                    <h2 id="current-name" class="text-3xl sm:text-4xl font-black text-white tracking-tight leading-none text-center">Push Up</h2>
+                    <button onclick="openCurrentVideoHelp()" class="w-10 h-10 rounded-full bg-gray-800 text-[var(--aw-blue)] border border-gray-600 flex items-center justify-center text-xl font-bold hover:bg-gray-700 transition">?</button>
+                </div>
+                
+                <div class="text-gray-500 font-bold uppercase tracking-widest mb-6">次は: <span id="next-name" class="text-gray-300">Rest</span></div>
+
+                <div class="w-full max-w-md bg-[#1c1c1e] p-3 rounded-lg mb-6 border-l-4 border-[var(--aw-yellow)]">
+                    <p class="text-xs text-gray-400 font-bold mb-1">💡 ポイント</p>
+                    <p id="current-tips" class="text-sm text-gray-200 leading-snug">Tips</p>
+                </div>
+
+                <div id="reps-view" class="hidden w-full flex-col items-center">
+                    <div class="relative mb-8 text-center">
+                        <div id="target-reps-container" class="text-[8rem] font-black leading-none text-[var(--aw-green)]">30</div>
+                        <div class="absolute -bottom-2 w-full text-center text-xl font-bold text-gray-500 tracking-[0.5em]">回</div>
+                    </div>
+                </div>
+
+                <div id="time-view" class="hidden w-full flex-col items-center">
+                    <div class="relative w-[260px] h-[260px] mb-6">
+                        <svg class="w-full h-full timer-svg" viewBox="0 0 300 300">
+                            <circle class="timer-circle-bg" cx="150" cy="150" r="140"></circle>
+                            <circle id="timer-ring-progress" class="timer-circle-fg" cx="150" cy="150" r="140"></circle>
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center">
+                            <div id="timer-display" class="text-7xl font-mono font-black text-white tracking-tighter">00:30</div>
+                            <div class="text-gray-500 font-bold mt-2">秒</div>
+                        </div>
+                    </div>
+                    <div class="flex gap-4 w-full max-w-sm mb-4">
+                        <button id="timer-btn" onclick="toggleTimer()" class="flex-1 btn-green py-4 rounded-2xl text-2xl font-black">スタート</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-auto grid grid-cols-1 pt-4">
+                <button onclick="finishCurrentStep()" class="btn-3d bg-[var(--aw-blue)] text-black py-5 rounded-xl text-2xl font-bold shadow-[0_0_20px_rgba(0,224,255,0.4)]">完了！次へ</button>
+            </div>
+        </div>
+
+        <div id="rest-screen" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-white bg-black relative">
+            <div class="absolute inset-0 rest-mode opacity-20 pointer-events-none"></div>
+            <h2 class="text-4xl font-black text-[var(--aw-green)] mb-2">休憩中</h2>
+            <p class="text-gray-400 mb-8 font-bold">次は: <span id="rest-next-name" class="text-white">Next</span></p>
+            <div class="relative w-[250px] h-[250px] mb-10">
+                <svg class="w-full h-full timer-svg" viewBox="0 0 300 300">
+                    <circle class="timer-circle-bg" cx="150" cy="150" r="140"></circle>
+                    <circle id="rest-ring-progress" class="timer-circle-fg" cx="150" cy="150" r="140" style="stroke:var(--aw-green)"></circle>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <div id="rest-timer-display" class="text-7xl font-mono font-black text-white tracking-tighter">60</div>
+                    <div class="text-gray-500 font-bold mt-2">秒</div>
+                </div>
+            </div>
+            <div class="flex gap-4 w-full max-w-md">
+                <button onclick="addRest(10)" class="flex-1 btn-gray py-4 rounded-xl font-bold">+10秒</button>
+                <button onclick="skipRest()" class="flex-[2] btn-green py-4 rounded-xl font-bold text-black text-xl">スキップして開始</button>
+            </div>
+        </div>
+
+        <div id="summary-screen" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-white bg-black">
+            <h2 class="text-5xl font-black mb-4 text-[var(--aw-green)] animate-bounce text-center">お疲れ様でした！</h2>
+            <div class="glass-panel w-full max-w-2xl mb-8 overflow-y-auto max-h-[50vh] border-2 border-[var(--aw-green)]">
+                <ul id="result-list" class="space-y-3 text-lg p-6"></ul>
+            </div>
+            <button onclick="saveAndReset()" class="btn-3d btn-gray px-12 py-5 rounded-full text-2xl font-bold">保存してホームへ</button>
+        </div>
+
+        <div id="master-settings-modal" class="hidden fixed inset-0 bg-black/95 z-50 flex flex-col p-4 backdrop-blur-md">
+            <div class="flex justify-between items-center mb-4 shrink-0">
+                <h2 class="text-xl font-bold text-white">マスター設定 (編集)</h2>
+                <button onclick="closeModal('master-settings-modal')" class="text-sm bg-gray-800 px-3 py-2 rounded-lg">キャンセル</button>
+            </div>
+            <div class="flex gap-2 mb-4 shrink-0 overflow-x-auto pb-2">
+                <button onclick="renderMasterEditor('upper')" id="tab-upper" class="master-tab btn-gray px-4 py-2 rounded-lg font-bold text-xs whitespace-nowrap">上半身 A</button>
+                <button onclick="renderMasterEditor('lower')" id="tab-lower" class="master-tab btn-gray px-4 py-2 rounded-lg font-bold text-xs whitespace-nowrap">下半身 B</button>
+                <button onclick="renderMasterEditor('hiit')" id="tab-hiit" class="master-tab btn-gray px-4 py-2 rounded-lg font-bold text-xs whitespace-nowrap">HIIT</button>
+                <button onclick="renderMasterEditor('recovery')" id="tab-recovery" class="master-tab btn-gray px-4 py-2 rounded-lg font-bold text-xs whitespace-nowrap">リカバリー</button>
+            </div>
+            <div class="mb-4 p-3 bg-[#2c2c2e] rounded-xl flex items-center justify-between shrink-0">
+                <span class="text-sm font-bold text-gray-400">基本セット数</span>
+                <select id="master-default-sets" class="w-24 p-2 text-center font-bold"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+            </div>
+            <div class="flex-1 overflow-y-auto mb-4 bg-[#1c1c1e] rounded-xl p-2">
+                <ul id="master-editor-list" class="space-y-4"></ul>
+                <button onclick="addMasterItem()" class="w-full py-3 mt-4 border-2 border-dashed border-gray-600 text-gray-400 rounded-xl font-bold hover:border-[var(--aw-green)] hover:text-[var(--aw-green)]">+ 種目を追加</button>
+            </div>
+            <button onclick="saveMasterSettings()" class="btn-green py-4 rounded-xl font-bold text-black text-xl shrink-0">保存して更新</button>
+        </div>
+
+        <div id="history-modal" class="hidden fixed inset-0 bg-black/95 z-50 flex items-center justify-center p-4 backdrop-blur-md">
+            <div class="w-full max-w-lg bg-[#1c1c1e] rounded-3xl p-6 modal-enter border border-gray-800 relative">
+                <button onclick="closeModal('history-modal')" class="absolute top-4 right-4 w-8 h-8 bg-[#2c2c2e] rounded-full text-gray-400">×</button>
+                <h2 class="text-xl font-bold text-white mb-6">活動ログ</h2>
+                <div class="h-64 overflow-y-auto"><ul id="history-list" class="space-y-2 text-sm text-gray-300"></ul></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONSTANTS ---
+        const SCHEDULE = [
+            { key: 'recovery', label: 'リカバリー', color: 'var(--aw-yellow)' },
+            { key: 'upper',    label: '上半身 A',   color: 'var(--aw-blue)' },
+            { key: 'lower',    label: '下半身 B',   color: 'var(--aw-red)' },
+            { key: 'recovery', label: 'リカバリー', color: 'var(--aw-yellow)' },
+            { key: 'upper',    label: '上半身 A',   color: 'var(--aw-blue)' },
+            { key: 'lower',    label: '下半身 B',   color: 'var(--aw-red)' },
+            { key: 'hiit',     label: 'HIIT',       color: 'var(--aw-green)' }
+        ];
+
+        // Default Data
+        const DEFAULT_PRESETS = {
+            upper: [
+                {name:'デクライン・プッシュアップ', type:'reps', goal:15, rest:60, tips:'鎖骨が床につくイメージで深く。'},
+                {name:'ワイド・プッシュアップ', type:'reps', goal:15, rest:60, tips:'手幅広め。上げ切る手前で止める。'},
+                {name:'ディップス (椅子)', type:'reps', goal:10, rest:60, tips:'前傾姿勢キープ。'},
+                {name:'ドアフレーム・ロウ', type:'reps', goal:15, rest:60, tips:'肩甲骨を寄せる意識。'},
+                {name:'腹筋サーキット', type:'reps', goal:20, rest:60, tips:'反動を使わず筋肉の収縮で。'}
+            ],
+            lower: [
+                {name:'ブルガリアン・スクワット', type:'reps', goal:15, rest:90, tips:'片足ずつ。じっくり沈む。'},
+                {name:'カーフレイズ', type:'reps', goal:30, rest:60, tips:'カカトを床スレスレまで。'},
+                {name:'ランジ・ジャンプ', type:'reps', goal:20, rest:90, tips:'爆発的スピード。'}
+            ],
+            hiit: [
+                {name:'バーピー・ジャンプ', type:'reps', goal:15, rest:0, tips:'全力 (Max Speed)。'},
+                {name:'マウンテン・クライマー', type:'time', goal:30, rest:0, tips:'足を素早く入れ替える。'},
+                {name:'ジャンプ・スクワット', type:'reps', goal:15, rest:0, tips:'全力。'},
+                {name:'プランク・プッシュアップ', type:'reps', goal:10, rest:60, tips:'速く正確に。'}
+            ],
+            recovery: [
+                {name:'動的ストレッチ', type:'time', goal:300, rest:0, tips:'YouTube活用。'},
+                {name:'3点プランク', type:'time', goal:60, rest:0, tips:'腰が反らないように。'}
+            ]
+        };
+        const DEFAULT_SETS = { upper: 3, lower: 3, hiit: 5, recovery: 1 };
+
+        let PRESETS = JSON.parse(JSON.stringify(DEFAULT_PRESETS));
+        let CONFIG_SETS = JSON.parse(JSON.stringify(DEFAULT_SETS));
+        let exercises = [], currentStepIndex = 0, workoutData = [], timerInterval, timerRemaining = 0, timerTotal = 0;
+        let streakData = { count: 0, lastDate: null };
+        let currentSet = 1, totalSets = 3;
+        let restTimerInterval = null, restTimeRemaining = 0, restTimeTotal = 0;
+        let activeEditKey = 'upper', tempEditData = [];
+        let audioContext = null;
+
+        // --- AUTH & INIT ---
+        window.loginGoogle = () => { window.fbApp.signInWithPopup(window.fbApp.auth, window.fbApp.provider).catch(e => alert(e.message)); };
+        window.logoutGoogle = () => { window.fbApp.signOut(window.fbApp.auth).catch(e => alert(e.message)); };
+
+        window.initAppData = async function() {
+            await loadUserPresets();
+            await loadStreak();
+            const todayIndex = new Date().getDay();
+            selectDay(todayIndex);
+            
+            // Re-bind sortable
+            new Sortable(document.getElementById('workout-list'), { animation: 150, handle: '.drag-handle', onEnd: (evt) => { 
+                const item = exercises.splice(evt.oldIndex, 1)[0]; exercises.splice(evt.newIndex, 0, item); 
+            }});
+            new Sortable(document.getElementById('master-editor-list'), { animation: 150, handle: '.drag-handle', onEnd: (evt) => { 
+                const item = tempEditData.splice(evt.oldIndex, 1)[0]; tempEditData.splice(evt.newIndex, 0, item); renderEditorItems(); 
+            }});
+        };
+
+        // --- FIREBASE OPS ---
+        async function loadUserPresets() {
+            if(!window.fbApp?.auth.currentUser) return;
+            try {
+                const docSnap = await window.fbApp.getDoc(window.fbApp.doc(window.fbApp.db, "users", window.fbApp.auth.currentUser.uid, "config", "presets"));
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    PRESETS = data.presets || DEFAULT_PRESETS;
+                    CONFIG_SETS = data.sets || DEFAULT_SETS;
+                } else { await saveUserPresets(); }
+            } catch (e) { console.error("LoadPresets Error", e); }
+        }
+        async function saveUserPresets() {
+            if(!window.fbApp?.auth.currentUser) return;
+            await window.fbApp.setDoc(window.fbApp.doc(window.fbApp.db, "users", window.fbApp.auth.currentUser.uid, "config", "presets"), { presets: PRESETS, sets: CONFIG_SETS });
+        }
+        async function loadStreak() {
+            if(!window.fbApp?.auth.currentUser) return;
+            try {
+                const docSnap = await window.fbApp.getDoc(window.fbApp.doc(window.fbApp.db, "users", window.fbApp.auth.currentUser.uid, "meta", "streak"));
+                if (docSnap.exists()) streakData = docSnap.data();
+                updateStreakUI();
+            } catch(e) { console.error("LoadStreak Error", e); }
+        }
+        async function updateStreak() {
+            if(!window.fbApp?.auth.currentUser) return;
+            const todayStr = new Date().toLocaleDateString('ja-JP');
+            if (streakData.lastDate !== todayStr) {
+                streakData.count++; streakData.lastDate = todayStr;
+                await window.fbApp.setDoc(window.fbApp.doc(window.fbApp.db, "users", window.fbApp.auth.currentUser.uid, "meta", "streak"), streakData);
+            }
+            updateStreakUI();
+        }
+        async function saveToFirestore(entry) {
+            if(!window.fbApp?.auth.currentUser) { alert("ログインしていないため保存されませんでした。"); return; }
+            try {
+                await window.fbApp.addDoc(window.fbApp.collection(window.fbApp.db, "users", window.fbApp.auth.currentUser.uid, "history"), entry);
+                alert("記録を保存しました！");
+            } catch(e) { alert("保存エラー: " + e.message + "\nFirebaseのルールを確認してください。"); }
+        }
+        async function fetchHistory() {
+            if(!window.fbApp?.auth.currentUser) return [];
+            try {
+                const q = window.fbApp.query(window.fbApp.collection(window.fbApp.db, "users", window.fbApp.auth.currentUser.uid, "history"), window.fbApp.orderBy("timestamp", "desc"), window.fbApp.limit(30));
+                const qs = await window.fbApp.getDocs(q);
+                const h = []; qs.forEach(d => h.push(d.data())); return h;
+            } catch(e) { console.error(e); return []; }
+        }
+        function updateStreakUI() { document.getElementById('streak-count').innerText = streakData.count; document.getElementById('streak-badge').classList.remove('hidden'); }
+
+        // --- MASTER SETTINGS ---
+        function openMasterSettings() { document.getElementById('master-settings-modal').classList.remove('hidden'); renderMasterEditor('upper'); }
+        function renderMasterEditor(key) {
+            activeEditKey = key; tempEditData = JSON.parse(JSON.stringify(PRESETS[key]));
+            document.querySelectorAll('.master-tab').forEach(b => {
+                if(b.id === `tab-${key}`) { b.classList.remove('btn-gray'); b.classList.add('btn-green'); }
+                else { b.classList.add('btn-gray'); b.classList.remove('btn-green'); }
+            });
+            document.getElementById('master-default-sets').value = CONFIG_SETS[key];
+            renderEditorItems();
+        }
+        function renderEditorItems() {
+            const ul = document.getElementById('master-editor-list'); ul.innerHTML = '';
+            tempEditData.forEach((ex, index) => {
+                const li = document.createElement('li'); li.className = 'bg-[#2c2c2e] p-3 rounded-xl border border-gray-700';
+                li.innerHTML = `
+                    <div class="flex justify-between items-start mb-2"><div class="drag-handle text-gray-500 cursor-grab px-2 text-xl">≡</div><button onclick="removeMasterItem(${index})" class="text-red-400 text-xs border border-red-900 px-2 py-1 rounded">削除</button></div>
+                    <div class="grid grid-cols-2 gap-2 mb-2">
+                        <div class="col-span-2"><label class="text-[10px] text-gray-500">種目名</label><input type="text" class="w-full p-2 text-sm" value="${ex.name}" onchange="updateMasterItem(${index},'name',this.value)"></div>
+                        <div><label class="text-[10px] text-gray-500">タイプ</label><select class="w-full p-2 text-sm" onchange="updateMasterItem(${index},'type',this.value)"><option value="reps" ${ex.type==='reps'?'selected':''}>回数</option><option value="time" ${ex.type==='time'?'selected':''}>時間</option></select></div>
+                        <div><label class="text-[10px] text-gray-500">目標値</label><input type="number" class="w-full p-2 text-sm text-center" value="${ex.goal}" onchange="updateMasterItem(${index},'goal',this.value)"></div>
+                        <div><label class="text-[10px] text-gray-500">休憩(秒)</label><input type="number" class="w-full p-2 text-sm text-center" value="${ex.rest||0}" onchange="updateMasterItem(${index},'rest',this.value)"></div>
+                    </div>
+                    <div><label class="text-[10px] text-gray-500">コツ</label><textarea class="w-full p-2 text-xs h-16" onchange="updateMasterItem(${index},'tips',this.value)">${ex.tips||''}</textarea></div>`;
+                ul.appendChild(li);
+            });
+        }
+        window.updateMasterItem = (i, f, v) => { if(f==='goal'||f==='rest') v=parseInt(v)||0; tempEditData[i][f] = v; }
+        window.removeMasterItem = (i) => { tempEditData.splice(i, 1); renderEditorItems(); }
+        window.addMasterItem = () => { tempEditData.push({ name: '新規種目', type: 'reps', goal: 10, rest: 30, tips: '' }); renderEditorItems(); }
+        window.saveMasterSettings = async () => {
+            PRESETS[activeEditKey] = tempEditData;
+            CONFIG_SETS[activeEditKey] = parseInt(document.getElementById('master-default-sets').value);
+            await saveUserPresets();
+            closeModal('master-settings-modal');
+            const todayIndex = new Date().getDay(); selectDay(todayIndex);
+            alert("設定を保存しました！");
+        }
+
+        // --- APP UI LOGIC ---
+        function selectDay(dayIndex) {
+            document.querySelectorAll('.day-btn').forEach((btn, idx) => {
+                if(idx === dayIndex) btn.classList.add('active'); else btn.classList.remove('active');
+                if(idx === new Date().getDay()) btn.classList.add('today');
+            });
+            const schedule = SCHEDULE[dayIndex];
+            document.getElementById('menu-title').innerText = schedule.label;
+            document.getElementById('menu-target').innerText = getTargetLabel(schedule.key);
+            document.getElementById('menu-info-panel').style.borderColor = schedule.color;
+            document.getElementById('selected-day-label').innerText = (dayIndex === new Date().getDay()) ? "TODAY" : ['SUN','MON','TUE','WED','THU','FRI','SAT'][dayIndex];
+            
+            // Global call to render list from PRESETS
+            window.renderPresetList = function(key) {
+                exercises = PRESETS[key].map((item, i) => ({ id: Date.now()+i, ...item }));
+                document.getElementById('set-count-select').value = CONFIG_SETS[key] || 3;
+                renderList();
+            };
+            window.renderPresetList(schedule.key);
+        }
+        function getTargetLabel(key) { if(key==='upper')return "胸・肩・腕"; if(key==='lower')return "脚・臀部"; if(key==='hiit')return "心肺機能"; return "回復・調整"; }
+        function renderList() {
+            const listEl = document.getElementById('workout-list'); listEl.innerHTML = ''; let totalEst = 0;
+            exercises.forEach(ex => {
+                totalEst += ex.type === 'time' ? ex.goal : ex.goal * 3;
+                const li = document.createElement('li'); li.className = 'list-item p-3 flex items-center justify-between gap-3';
+                li.innerHTML = `<div class="flex-1 min-w-0"><div class="font-bold text-white text-lg">${ex.name}</div><div class="text-[10px] text-gray-400 truncate">${ex.tips||''}</div></div><div class="flex items-center gap-2"><span class="text-[10px] font-bold text-[var(--aw-green)] uppercase bg-black/50 px-2 py-1 rounded">${ex.type==='reps'?'回':'秒'}</span><div class="font-mono text-xl font-bold">${ex.goal}</div></div>`;
+                listEl.appendChild(li);
+            });
+            const sets = parseInt(document.getElementById('set-count-select').value);
+            document.getElementById('total-est-time').innerText = `予想: 約${Math.ceil((totalEst * sets + (sets * exercises.length * 60))/60)}分`;
+        }
+
+        // --- WORKOUT EXECUTION ---
+        function startWorkout() {
+            if(exercises.length===0) return alert("メニューが空です");
+            audioContext = new (window.AudioContext||window.webkitAudioContext)();
+            currentStepIndex=0; workoutData=[];
+            totalSets = parseInt(document.getElementById('set-count-select').value);
+            currentSet = 1; updateSetDisplay();
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('workout-screen').classList.remove('hidden');
+            setupStep();
+        }
+        function updateSetDisplay(){ document.getElementById('current-set-display').innerText=currentSet; document.getElementById('total-set-display').innerText=totalSets; }
+        
+        function setupStep() {
+            const ex = exercises[currentStepIndex];
+            document.getElementById('current-name').innerText = ex.name;
+            document.getElementById('current-tips').innerText = ex.tips || "フォームを意識して";
+            let nextText = (currentStepIndex < exercises.length - 1) ? exercises[currentStepIndex + 1].name : (currentSet < totalSets ? "次のセットへ" : "完了");
+            document.getElementById('next-name').innerText = nextText;
+            
+            stopTimer(); 
+            // Fix: Show correct view based on type
+            const repsView = document.getElementById('reps-view');
+            const timeView = document.getElementById('time-view');
+            
+            if(ex.type==='reps'){
+                repsView.classList.remove('hidden'); repsView.classList.add('flex');
+                timeView.classList.add('hidden'); timeView.classList.remove('flex');
+                document.getElementById('target-reps-container').innerText=ex.goal;
+            } else {
+                repsView.classList.add('hidden'); repsView.classList.remove('flex');
+                timeView.classList.remove('hidden'); timeView.classList.add('flex');
+                timerTotal=ex.goal; timerRemaining=ex.goal; updateTimerDisplay(document.getElementById('timer-display'), document.getElementById('timer-ring-progress'));
+            }
+        }
+
+        function finishCurrentStep() {
+            const ex = exercises[currentStepIndex];
+            workoutData.push({name:ex.name, status:'Done', actual:ex.goal, goal:ex.goal, set:currentSet});
+            if (ex.rest > 0 && !(currentStepIndex === exercises.length - 1 && currentSet === totalSets)) startRestTimer(ex.rest);
+            else moveToNext();
+        }
+        function moveToNext() {
+            currentStepIndex++;
+            if(currentStepIndex < exercises.length) { setupStep(); }
+            else if(currentSet < totalSets) { currentSet++; currentStepIndex = 0; updateSetDisplay(); setupStep(); }
+            else { finishSessionUI(); }
+        }
+
+        // --- REST ---
+        function startRestTimer(seconds) {
+            document.getElementById('workout-screen').classList.add('hidden'); document.getElementById('rest-screen').classList.remove('hidden');
+            let nextExName = (currentStepIndex < exercises.length - 1) ? exercises[currentStepIndex + 1].name : (currentSet < totalSets ? exercises[0].name : "完了");
+            document.getElementById('rest-next-name').innerText = nextExName;
+            restTimeTotal = seconds; restTimeRemaining = seconds; updateRestDisplay();
+            if(restTimerInterval) clearInterval(restTimerInterval);
+            restTimerInterval = setInterval(() => { restTimeRemaining--; if(restTimeRemaining <= 0) { skipRest(); playCompleteSound(); } updateRestDisplay(); }, 1000);
+        }
+        function updateRestDisplay() {
+            document.getElementById('rest-timer-display').innerText = restTimeRemaining;
+            const r = document.getElementById('rest-ring-progress');
+            const offset = 880 * (1 - (restTimeRemaining / restTimeTotal));
+            r.style.strokeDashoffset = offset;
+        }
+        function addRest(sec) { restTimeRemaining += sec; if(restTimeRemaining > restTimeTotal) restTimeTotal = restTimeRemaining; updateRestDisplay(); }
+        function skipRest() { clearInterval(restTimerInterval); document.getElementById('rest-screen').classList.add('hidden'); document.getElementById('workout-screen').classList.remove('hidden'); moveToNext(); }
+
+        // --- UTILS ---
+        function toggleTimer(){ timerInterval?stopTimer():startTimer(); }
+        function startTimer(){ document.getElementById('timer-btn').innerText="一時停止"; timerInterval=setInterval(()=>{ timerRemaining--; if(timerRemaining<=0){timerRemaining=0;stopTimer();playCompleteSound();} updateTimerDisplay(document.getElementById('timer-display'), document.getElementById('timer-ring-progress')); },1000); }
+        function stopTimer(){ clearInterval(timerInterval); timerInterval=null; document.getElementById('timer-btn').innerText="再開"; }
+        function resetTimer(){ stopTimer(); timerRemaining=timerTotal; updateTimerDisplay(); document.getElementById('timer-btn').innerText="スタート"; }
+        function updateTimerDisplay(txtEl, ringEl){ 
+            const m=Math.floor(timerRemaining/60), s=timerRemaining%60; txtEl.innerText=`${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`; 
+            if(ringEl) { const offset = 880 * (1 - (timerRemaining/timerTotal)); ringEl.style.strokeDashoffset = offset; }
+        }
+        function playCompleteSound(){ if(audioContext?.state==='suspended')audioContext.resume(); const o=audioContext.createOscillator(),g=audioContext.createGain(); o.connect(g); g.connect(audioContext.destination); o.type='triangle'; o.frequency.setValueAtTime(523,audioContext.currentTime); o.frequency.linearRampToValueAtTime(880,audioContext.currentTime+0.5); g.gain.setValueAtTime(0.3,audioContext.currentTime); g.gain.exponentialRampToValueAtTime(0.01,audioContext.currentTime+1); o.start(); o.stop(audioContext.currentTime+1); }
+
+        // --- UI HELPERS ---
+        function finishSessionUI() {
+            document.getElementById('workout-screen').classList.add('hidden');
+            document.getElementById('summary-screen').classList.remove('hidden');
+            const ul=document.getElementById('result-list'); ul.innerHTML='';
+            workoutData.forEach(d => { const li=document.createElement('li'); li.className="flex justify-between border-b border-gray-700 py-3"; li.innerHTML=`<span>${d.name} <small class="text-gray-400">Set${d.set}</small></span> <span class="font-mono">${d.actual}</span>`; ul.appendChild(li); });
+        }
+        async function saveAndReset() {
+            const today = new Date().toLocaleDateString('ja-JP');
+            await saveToFirestore({ date: today, timestamp: Date.now(), data: workoutData });
+            await updateStreak();
+            resetApp();
+        }
+        function resetApp() {
+            currentStepIndex = 0; workoutData = []; currentSet = 1;
+            document.getElementById('summary-screen').classList.add('hidden');
+            document.getElementById('setup-screen').classList.remove('hidden');
+            const todayIndex = new Date().getDay(); selectDay(todayIndex);
+        }
+        function openCurrentVideoHelp() { const ex=exercises[currentStepIndex]; if(ex) window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' フォーム')}`, '_blank'); }
+        async function openHistoryModal() {
+            const history = await fetchHistory();
+            const ul = document.getElementById('history-list'); ul.innerHTML='';
+            history.slice(0,20).forEach(h=>{ const li=document.createElement('li'); li.className="border-b border-gray-800 py-2 flex justify-between"; li.innerHTML=`<span>${h.date}</span> <span class="text-[var(--aw-green)]">完了</span>`; ul.appendChild(li); });
+            document.getElementById('history-modal').classList.remove('hidden');
+        }
+        function closeModal(id){ document.getElementById(id).classList.add('hidden'); }
+    </script>
+</body>
+</html>
