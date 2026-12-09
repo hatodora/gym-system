@@ -1,6 +1,6 @@
 import Foundation
 
-/// ワークアウト中の画面に出す文字と、フォーム確認用のリンク。
+/// ワークアウト中と履歴の画面に出す文字と、フォーム確認用のリンク。
 public enum WorkoutDisplay {
     /// JavaScript の `encodeURIComponent` とほぼ同じ。`&` `+` `=` なども符号化する。
     private static let unreserved = CharacterSet(
@@ -33,6 +33,26 @@ public enum WorkoutDisplay {
     /// 目標値・実績値に単位を付ける。「15回」「30秒」。
     public static func valueText(_ value: Int, kind: ExerciseKind) -> String {
         "\(value)\(kind == .reps ? "回" : "秒")"
+    }
+
+    // MARK: 履歴
+
+    private static let weekdayNames = ["日", "月", "火", "水", "木", "金", "土"]
+
+    /// 履歴の日付。「12月6日（日）」。今年でなければ頭に「2025年」を付ける。
+    /// 日付の区切りは `calendar` のタイムゾーンで決める。
+    public static func historyDate(_ date: Date, now: Date, calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day, .weekday], from: date)
+        let weekday = weekdayNames[(parts.weekday ?? 1) - 1]
+        let monthDay = "\(parts.month ?? 0)月\(parts.day ?? 0)日（\(weekday)）"
+        guard parts.year != calendar.component(.year, from: now) else { return monthDay }
+        return "\(parts.year ?? 0)年\(monthDay)"
+    }
+
+    /// 履歴の中身。「4種目 × 3セット」。種目数は1セット目に行った数で数える（同じ名前の種目も別に数える）。
+    public static func historySummary(steps: [CompletedStep], totalSets: Int) -> String {
+        let exercises = steps.filter { $0.set == 1 }.count
+        return "\(exercises)種目 × \(totalSets)セット"
     }
 
     private static func wholeSeconds(_ remaining: TimeInterval) -> Int {

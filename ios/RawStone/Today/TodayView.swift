@@ -18,6 +18,7 @@ struct TodayView: View {
     @State private var sets = 3
     @State private var loadError: String?
     @State private var editMode = EditMode.inactive
+    @State private var isShowingHistory = false
 
     private var isReordering: Bool { editMode.isEditing }
 
@@ -85,6 +86,14 @@ struct TodayView: View {
                 // 押せるものではないので、ボタンに見えるガラスの背景は付けない。
                 .sharedBackgroundVisibility(.hidden)
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("履歴", systemImage: "clock.arrow.circlepath") {
+                    isShowingHistory = true
+                }
+            }
+        }
+        .sheet(isPresented: $isShowingHistory) {
+            HistoryView()
         }
         .safeAreaInset(edge: .bottom) {
             startBar

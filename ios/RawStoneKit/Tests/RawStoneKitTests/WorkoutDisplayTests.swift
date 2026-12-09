@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import RawStoneKit
 
@@ -32,5 +33,51 @@ struct WorkoutDisplayTests {
     @Test func valueTextUsesUnitForKind() {
         #expect(WorkoutDisplay.valueText(15, kind: .reps) == "15回")
         #expect(WorkoutDisplay.valueText(30, kind: .time) == "30秒")
+    }
+
+    // MARK: 履歴
+
+    private var tokyo: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        return c
+    }
+
+    private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 12) -> Date {
+        tokyo.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
+    }
+
+    @Test func historyDateShowsMonthDayAndWeekday() {
+        let now = date(2026, 12, 9)
+        #expect(WorkoutDisplay.historyDate(date(2026, 12, 6), now: now, calendar: tokyo) == "12月6日（日）")
+        #expect(WorkoutDisplay.historyDate(date(2026, 1, 3), now: now, calendar: tokyo) == "1月3日（土）")
+    }
+
+    @Test func historyDateUsesTheCalendarsTimeZone() {
+        // 東京の 12月7日 0:30 は、UTC ではまだ 12月6日。
+        let justAfterMidnight = date(2026, 12, 7, 0).addingTimeInterval(30 * 60)
+        #expect(WorkoutDisplay.historyDate(justAfterMidnight, now: date(2026, 12, 9), calendar: tokyo) == "12月7日（月）")
+    }
+
+    @Test func historyDateAddsYearOnlyForOtherYears() {
+        #expect(WorkoutDisplay.historyDate(date(2025, 12, 31), now: date(2026, 1, 2), calendar: tokyo) == "2025年12月31日（水）")
+    }
+
+    @Test func historySummaryCountsExercisesInOneSet() {
+        let steps = [
+            CompletedStep(name: "A", set: 1, value: 15, kind: .reps),
+            CompletedStep(name: "B", set: 1, value: 30, kind: .time),
+            CompletedStep(name: "A", set: 2, value: 15, kind: .reps),
+            CompletedStep(name: "B", set: 2, value: 30, kind: .time),
+        ]
+        #expect(WorkoutDisplay.historySummary(steps: steps, totalSets: 2) == "2種目 × 2セット")
+    }
+
+    @Test func historySummaryCountsSameNamedExercisesSeparately() {
+        let steps = [
+            CompletedStep(name: "A", set: 1, value: 15, kind: .reps),
+            CompletedStep(name: "A", set: 1, value: 10, kind: .reps),
+        ]
+        #expect(WorkoutDisplay.historySummary(steps: steps, totalSets: 1) == "2種目 × 1セット")
     }
 }
