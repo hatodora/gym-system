@@ -79,8 +79,11 @@ struct TodayView: View {
                     Label("\(streak)日", systemImage: "flame")
                         .labelStyle(.titleAndIcon)
                         .foregroundStyle(.secondary)
+                        .fixedSize()
                         .accessibilityLabel("連続 \(streak)日")
                 }
+                // 押せるものではないので、ボタンに見えるガラスの背景は付けない。
+                .sharedBackgroundVisibility(.hidden)
             }
         }
         .safeAreaInset(edge: .bottom) {

@@ -35,7 +35,7 @@ struct ExerciseRow: View {
     }
 
     private var goalText: String {
-        "\(exercise.goal)\(exercise.kind == .reps ? "回" : "秒")"
+        WorkoutDisplay.valueText(exercise.goal, kind: exercise.kind)
     }
 }
 

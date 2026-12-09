@@ -58,8 +58,9 @@ final class WorkoutSession {
     func tick() {
         guard var engine else { return }
         let event = engine.tick(at: now())
-        self.engine = engine
+        // 何も起きなかったときは状態を書き換えない（画面の再描画を増やさない）。
         guard event != .none else { return }
+        self.engine = engine
         feedback.play()
         feedbackCount += 1
     }
