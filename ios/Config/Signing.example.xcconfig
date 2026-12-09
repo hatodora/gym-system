@@ -1,0 +1,5 @@
+// 署名の設定。このファイルを Signing.xcconfig にコピーして使う（Signing.xcconfig は git 管理外）。
+// 実機に入れるときは、DEVELOPMENT_TEAM に自分のチーム ID を書く
+// （Xcode の Settings → Accounts で Apple ID を追加すると表示される）。
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM =
