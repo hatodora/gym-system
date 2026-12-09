@@ -19,6 +19,7 @@ struct TodayView: View {
     @State private var loadError: String?
     @State private var editMode = EditMode.inactive
     @State private var isShowingHistory = false
+    @State private var isShowingEditor = false
 
     private var isReordering: Bool { editMode.isEditing }
 
@@ -87,6 +88,11 @@ struct TodayView: View {
                 .sharedBackgroundVisibility(.hidden)
             }
             ToolbarItem(placement: .topBarTrailing) {
+                Button("メニューを編集", systemImage: "slider.horizontal.3") {
+                    isShowingEditor = true
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button("履歴", systemImage: "clock.arrow.circlepath") {
                     isShowingHistory = true
                 }
@@ -94,6 +100,10 @@ struct TodayView: View {
         }
         .sheet(isPresented: $isShowingHistory) {
             HistoryView()
+        }
+        // 編集を閉じたら、保存されたかもしれないので読み直す。
+        .sheet(isPresented: $isShowingEditor, onDismiss: reload) {
+            RoutineEditorView(initialKey: routineKey)
         }
         .safeAreaInset(edge: .bottom) {
             startBar

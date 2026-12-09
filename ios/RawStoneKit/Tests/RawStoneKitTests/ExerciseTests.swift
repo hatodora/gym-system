@@ -23,3 +23,13 @@ import Foundation
     #expect(RoutineKey.hiit.target == "心肺機能")
     #expect(RoutineKey.recovery.target == "回復・調整")
 }
+
+@Test func newDraftMatchesWebDefaults() {
+    let draft = Exercise.newDraft()
+    #expect(draft.name == "新規種目")
+    #expect(draft.kind == .reps)
+    #expect(draft.goal == 10)
+    #expect(draft.restSeconds == 30)
+    #expect(draft.tips == "")
+    #expect(Exercise.newDraft().id != draft.id)
+}

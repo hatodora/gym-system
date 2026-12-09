@@ -31,6 +31,11 @@ public struct Exercise: Identifiable, Hashable, Codable, Sendable {
         self.tips = tips
     }
 
+    /// 編集画面の「種目を追加」で足す種目。Web 版と同じ初期値。
+    public static func newDraft() -> Exercise {
+        Exercise(name: "新規種目", kind: .reps, goal: 10, restSeconds: 30)
+    }
+
     /// 編集画面からの入力を安全な値に直したもの。
     public func sanitized() -> Exercise {
         var copy = self

@@ -29,6 +29,17 @@ import RawStoneKit
         #expect(try context.fetchCount(FetchDescriptor<ExerciseRecord>()) == 2 + 5 + 4 + 2) // lower 2件 + upper 5 + hiit 4 + recovery 2（古い lower の3件は消える）
     }
 
+    @Test func replaceWithNoExercisesKeepsMenuEmpty() throws {
+        try RoutineStore.seedIfNeeded(context)
+        let hiit = try RoutineStore.routine(.hiit, in: context)
+        try RoutineStore.replace(hiit, exercises: [], defaultSets: 2, in: context)
+        // 空にしたメニューは、読み直しても初期データで埋め直さない。
+        let reread = try RoutineStore.routine(.hiit, in: context)
+        #expect(RoutineStore.exercises(of: reread).isEmpty)
+        #expect(reread.defaultSets == 2)
+        #expect(try context.fetchCount(FetchDescriptor<RoutineRecord>()) == 4)
+    }
+
     @Test func savedSessionsFeedStreak() throws {
         let now = Date()
         try RoutineStore.saveSession(routineKey: .hiit, totalSets: 5,
